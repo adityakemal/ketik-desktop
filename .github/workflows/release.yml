@@ -2,20 +2,29 @@ name: Release macOS
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag versi yang akan dirilis
+        required: true
+        type: string
 permissions:
   contents: write
 jobs:
   release:
     runs-on: macos-15
     timeout-minutes: 15
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          ref: ${{ inputs.tag || github.ref_name }}
       - name: Test and build universal app
         run: |
           VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist)
-          test "v$VERSION" = "$GITHUB_REF_NAME"
+          test "v$VERSION" = "$RELEASE_TAG"
           bash build.sh
       - name: Package portable downloads
         run: |
@@ -29,6 +38,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
-            --title "Ketik $GITHUB_REF_NAME" --notes-file RELEASE.md \
+          gh release create "$RELEASE_TAG" --verify-tag --latest \
+            --title "Ketik $RELEASE_TAG" --notes-file RELEASE.md \
             dist/Ketik-macOS.zip dist/Ketik-Source.zip dist/SHA256SUMS.txt

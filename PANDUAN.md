@@ -1,56 +1,74 @@
-# Ketik 1.1
+# Ketik 1.4
 
-Aplikasi macOS kecil untuk mengirim teks sebagai ketikan satu per satu, dengan ritme bervariasi. Offline, tanpa Bun/Node, akun, atau instalasi dependensi. Teks hanya disimpan di memori selama aplikasi terbuka.
+Aplikasi native macOS portable untuk mengetik teks ke aplikasi lain. Offline, tanpa dependensi pihak ketiga, akun, atau layanan jaringan. Teks dan hasil latihan hanya berada di memori selama aplikasi terbuka.
 
 ## Pakai aplikasi
 
-1. Buka **Ketik.app**. Simpan di lokasi tetap sebelum memberikan izin.
-2. Klik **Buka pengaturan**, lalu aktifkan **Ketik** di **System Settings → Privacy & Security → Accessibility**. Jika belum terdaftar, gunakan tombol **+** dan pilih Ketik.app. Izin harus diberikan sendiri oleh pengguna.
-3. Kembali ke Ketik, klik **Cek izin**, lalu tempel teks ke editor.
-4. Pilih kecepatan. Klik **Mulai**, lalu klik input tujuan dalam hitung mundur **5 detik**.
-5. **⌘⌥P** untuk jeda/lanjut; **⌘⌥.** untuk stop. Saat lanjut ada hitung mundur 5 detik agar sempat kembali ke input. Setelah stop, Mulai mengirim ulang dari awal.
+1. Ekstrak ZIP dan simpan Ketik.app di lokasi tetap sebelum memberi izin.
+2. Aktifkan Ketik di System Settings → Privacy & Security → Accessibility. Pada macOS 27.0–27.2, menunya bernama Device Control and Data Access. Setelah izin diberikan, pilih Cek izin. Jika entri sudah aktif tetapi app masih menolak, hapus entri lama, tambahkan kembali bundle baru, lalu buka ulang app.
+3. Tempel teks, pilih Ketik ke aplikasi, dan atur tempo.
+4. Mulai · 5 detik memberi waktu memilih input. Alternatif: fokuskan input tujuan dahulu, lalu tekan ⌘⌥Return; aplikasi tujuan disimpan saat shortcut ditekan dan proses dimulai setelah tiga detik.
+5. ⌘⌥P untuk jeda/lanjut; ⌘⌥. untuk stop. Lanjut meneruskan posisi terakhir setelah countdown tiga detik. Setelah Stop, Mulai mengulang dari awal.
 
-Saat pindah aplikasi, Ketik otomatis jeda dan tetap mengunci aplikasi tujuan semula. Kembali ke aplikasi tersebut, pilih input yang benar, lalu tekan **⌘⌥P**. Jika aplikasi tujuan sudah ditutup dan dibuka ulang, gunakan Stop lalu Mulai untuk memilih proses baru.
+## Tempo dan metrik
+
+Tempo adaptif aktif secara default: kisaran ±20% dari slider, dengan batas global 15–150 WPM. Angka 50 menghasilkan rentang target per frasa 40–60 WPM. Target bergeser perlahan setelah beberapa kata; teks tanpa spasi dibagi menjadi bagian terbatas. Setiap bagian menganggarkan waktu termasuk jeda otomatis. Matikan Tempo adaptif untuk mengalibrasi seluruh teks ke satu rata-rata WPM tetap.
+
+WPM memakai konvensi lima karakter per kata. WPM terukur dihitung dari timestamp pengiriman/latihan dalam jendela maksimum sepuluh detik aktif. Ini mengukur pengiriman, bukan konfirmasi penerimaan. Jeda otomatis ikut menurunkan angka; countdown dan jeda manual dikecualikan. Angka mulai tersedia setelah satu detik dan dapat sesaat keluar dari rentang target per frasa.
+
+Sisa waktu berdasarkan rencana ritme yang dibuat di latar belakang dan posisi terakhir, termasuk countdown saat aktif. Keterlambatan sistem atau aplikasi tujuan dapat membuat durasi aktual lebih panjang. Tidak ada upaya mengejar waktu dengan mengetik sekaligus setelah jeda.
+
+## Typo dan koreksi
+
+Pilih 0 (default), 1–2, 2–3, atau 3–4 typo per sesi. Jumlah diambil acak dari rentang pilihan dan dibatasi jumlah kata yang memenuhi syarat. Setiap kata dipilih secara acak tanpa pengulangan. Typo hanya pada kata Latin A–Z/a–z dengan minimal tiga huruf. Angka, simbol, baris baru dan karakter Unicode kompleks tidak dijadikan salah ketik.
+
+Ada tiga variasi: huruf pertama tetangga, huruf terakhir tetangga, atau dua huruf terakhir tertukar. Huruf tetangga ditentukan dari posisi tombol fisik dan keluaran layout aktif. Huruf yang salah diketik, dilepas, dihapus lewat Backspace, lalu diketik ulang dengan benar sebelum melanjutkan. Backspace tidak melintasi awal kata atau menghapus teks yang ada sebelum sesi.
+
+Jangan mengedit atau memindahkan kursor saat sesi berjalan. Jeda/lanjut mempertahankan posisi dalam urutan koreksi. Stop segera membatalkan langkah berikutnya dan melepas tombol; jika dihentikan saat typo belum dikoreksi, app memberi pesan untuk memeriksa ujung teks. Stop tidak mencoba menghapus teks tambahan setelah berhenti. Hasil akhir persis berlaku untuk sesi selesai dengan fokus dan isi tujuan tidak diubah, serta koreksi otomatis tujuan tidak mengubah teks.
+
+## Jeda alami
+
+Sakelar Jeda alami aktif secara default: tambahan jeda 2–5 detik setelah 5–12 kata (jarak diacak kembali), atau saat berganti paragraf. Tidak ada jeda baca tambahan setelah karakter terakhir. Jeda ini terpisah dari variasi ritme antarhuruf dan tanda baca yang selalu tersedia. Matikan sakelar jika ingin hanya ritme dasar.
+
+Waktu koreksi dan jeda baca menambah durasi di luar target WPM dasar. Karena itu WPM aktual bisa lebih rendah. Sisa waktu setelah persiapan dihitung dari seluruh urutan tombol, koreksi dan jeda; perkiraan sebelum Mulai masih berdasarkan panjang teks dan tempo dasar. Saat jeda baca, app menampilkan status Jeda alami dan memakai timer tanpa loop menunggu. Jeda/Stop tetap dapat digunakan.
+
+## Latihan lokal
+
+Pilih Latihan. Maksimal 600 karakter dari awal teks dipakai; teks kosong memakai contoh bawaan. Latihan menggunakan planner, scheduler, metrik, dan kontrol pause/stop yang sama, lalu menampilkan hasil di dalam app. Countdown latihan satu detik. Selesai latihan, hasil dibandingkan secara persis dengan sumber setelah normalisasi.
+
+Latihan tidak membutuhkan izin keyboard dan tidak mengirim event ke aplikasi lain. Hasil latihan tidak membuktikan kompatibilitas keyboard pada situs atau aplikasi tujuan.
+
+## Keyboard native dan pengaman
+
+Kode tombol dan modifier Shift/Option dipetakan dari layout keyboard aktif sebelum countdown. Setiap tekanan mempunyai pelepasan, termasuk ketika sesi dijeda, dihentikan, atau aplikasi ditutup. Pengiriman memakai event stream macOS; tidak memakai Unicode override, paste ke tujuan, ekstensi, DOM, atau pembacaan identitas/isi input di aplikasi lain.
+
+Ketik hanya memantau proses aplikasi aktif melalui NSWorkspace. Jika aplikasi berubah, layout berubah, izin dicabut, atau Mac tidak aktif, proses dijeda. Fokuskan kembali aplikasi/input semula dan tekan ⌘⌥P. Perubahan layout memerlukan pemilihan kembali layout semula, atau Stop lalu Mulai untuk memetakan ulang teks.
+
+Perpindahan kolom, tab, atau jendela dalam aplikasi yang sama tidak terdeteksi. Pastikan fokus tetap pada input yang benar. Pemeriksaan aplikasi dan pengiriman event tidak atomik; perpindahan sangat berdekatan dengan pengiriman tetap bisa memengaruhi tujuan. Aplikasi yang ditutup dan dibuka ulang memerlukan Stop dan Mulai agar proses baru dipilih.
+
+Pilih layout langsung seperti ABC atau U.S.; IME belum didukung. Seluruh teks diperiksa sebelum mulai. Versi ini mendukung karakter yang dapat dihasilkan dengan satu tombol, termasuk Shift/Option. Emoji dan rangkaian dead key (misalnya é pada layout U.S.) ditolak, agar Stop tidak meninggalkan komposisi aksen yang belum selesai. é dapat dipakai jika layout aktif menyediakan satu tombol untuk karakter itu. Tidak ada fallback Unicode tersembunyi. Bentuk Unicode yang tidak persis sama dengan keluaran layout juga ditolak.
 
 ## Perilaku teks
 
-- Default: baris baru menjadi spasi agar tidak mengirim pesan/formulir.
-- Aktifkan **Kirim Enter untuk baris baru** hanya untuk editor yang mendukung banyak baris. Enter dapat mengirim pesan pada aplikasi chat.
-- Tab selalu menjadi empat spasi agar tidak memindahkan fokus. Karakter kontrol C0/C1 selain baris baru dan tab dihapus.
-- Mendukung teks Unicode, aksen, dan emoji. Gabungan Unicode lebih dari 20 unit UTF-16 ditolak sebelum mulai.
-- Target tempo memakai konvensi lima karakter per kata dan mencakup semua jeda otomatis. Hitung mundur, jeda manual, dan keterlambatan sistem tidak termasuk WPM. Perkiraan durasi awal menyertakan hitung mundur lima detik.
-- Ritme mencampurkan ketikan lancar dengan jeda yang lebih panjang secara probabilistik, terutama di batas kata, kalimat, dan paragraf. Tempo berubah ringan selama beberapa kata; tanda baca tidak selalu memicu jeda.
-- Jeda paragraf tetap dipertahankan ketika baris baru dikirim sebagai spasi. Spasi atau baris kosong berturut-turut mendapat satu peluang jeda di akhir rangkaiannya.
-- Durasi tahan tombol bervariasi terpisah dari jarak antarketikan, dengan rata-rata simulasi sekitar 110 ms pada 50 WPM. Pada transisi cepat, durasi tahan dipendekkan agar tombol selalu dilepas sebelum ketikan berikutnya.
-- Rencana seluruh jeda dikalibrasi terhadap target tempo sebelum mulai. Parameter probabilitas dan rentang jeda merupakan pendekatan simulasi yang perlu kalibrasi, bukan standar universal manusia. Teks tetap sesuai sumber tanpa typo buatan.
-- Saat tombol Command, Option, Control, atau Shift sedang ditekan, proses dijeda. Shortcut lanjut memberi waktu untuk melepas tombol tersebut.
+- Baris baru menjadi spasi secara default. Jeda paragraf tetap dikenali.
+- Kirim Enter hanya untuk input banyak baris; Enter dapat mengirim pesan atau formulir.
+- Tab selalu menjadi empat spasi. Karakter kontrol C0/C1 selain newline dan tab dihapus.
+- Mode eksternal dibatasi karakter yang tersedia sebagai satu tombol pada layout aktif. Latihan lokal tetap mendukung Unicode/emoji. Gabungan di atas 20 unit UTF-16 ditolak sebelum mulai.
+- Typo opsional dikoreksi dengan Backspace asli. Koreksi otomatis, smart quotes, penambahan titik dari dua spasi, dan auto-indent di aplikasi tujuan dapat mengubah hasil; app tidak mengubah pengaturan tujuan.
+- Command/Control/Option/Shift yang ditekan atau Caps Lock aktif membuat sesi jeda. Lepaskan modifier/matikan Caps Lock, lalu lanjutkan.
 
-## Batasan
+## Portabilitas dan build
 
-Progres menunjukkan karakter **dikirim**, bukan konfirmasi bahwa aplikasi tujuan menerimanya. Periksa hasil di tujuan. Input yang menolak event sintetis, menggunakan keyboard mentah, atau menerapkan proteksi khusus mungkin tidak kompatibel. Ini tidak menjamin ketikan dianggap berasal dari manusia.
+Satu Ketik.app untuk Apple Silicon dan Intel, macOS 13+. Tidak bergantung pada folder source. Izin tetap diberikan sendiri pada setiap Mac, dan mungkin perlu diperbarui setelah build berubah.
 
-Pengaman mendeteksi pergantian **aplikasi**, bukan pergantian tab atau input di dalam aplikasi yang sama. Hindari mengubah fokus input selama mengetik. Pengaturan auto-capitalization, smart quotes, auto-indent, atau autocorrect di aplikasi tujuan juga dapat mengubah hasil.
+Build ditandatangani ad hoc, belum menggunakan Developer ID/notarization Apple. Ikuti [petunjuk resmi Apple](https://support.apple.com/en-us/102445) jika ingin membuka build yang belum diverifikasi Apple. Event tetap sintetis; tidak ada jaminan diterima semua input atau tidak terdeteksi situs.
 
-## Portabilitas
-
-Satu bundle **Ketik.app**, universal **Apple Silicon + Intel**, target **macOS 13 atau lebih baru**. Bisa dipindahkan lewat ZIP/USB dan tidak bergantung pada folder source. Setiap Mac tetap memerlukan izin Accessibility sendiri. Setelah memindahkan atau membangun ulang aplikasi, izin mungkin perlu diaktifkan ulang.
-
-Build lokal ditandatangani **ad hoc**; belum memakai Developer ID atau notarization Apple. Cocok untuk penggunaan lokal; distribusi publik memerlukan penandatanganan dan notarization tersendiri. Build ARM dan Intel berhasil dikompilasi; eksekusi Intel belum diuji pada hardware Intel.
-
-## Build dari source
-
-Memerlukan macOS dan Xcode Command Line Tools. Tidak menggunakan package manager atau library pihak ketiga.
-
-```sh
-bash build.sh
-```
-
-Tes logika dijalankan dahulu; aplikasi dihasilkan di `dist/Ketik.app`. Tujuan khusus dapat diberikan sebagai argumen: `bash build.sh /path/tujuan`.
-
-`TypingCore.swift` berisi normalisasi, state sesi, dan ritme; `Ketik.swift` berisi UI native, shortcut global Carbon, dan pengiriman event Core Graphics. Tidak meminta izin Input Monitoring atau akses jaringan.
+Dengan Xcode Command Line Tools, jalankan `bash build.sh`. Skrip menjalankan tes logika, pemetaan keyboard, dan scheduler, membuat dua arsitektur, menggabungkan bundle universal, lalu memeriksa tanda tangan. Hasil di dist/Ketik.app; path tujuan dapat diberikan sebagai argumen.
 
 ## Verifikasi versi ini
 
-Tes otomatis mencakup normalisasi, Unicode/emoji, teks 105.000 karakter, penolakan grapheme terlalu panjang, penguncian proses tujuan, jeda/lanjut, stop/mulai ulang, klasifikasi jeda, variasi probabilistik, serta target keseluruhan 15/50/150 WPM. Simulasi berulang pada target 50 WPM menghasilkan median sekitar 212 ms, p95 sekitar 364 ms, jeda maksimum sekitar 2,36 detik, dan rata-rata durasi tahan 110 ms; hasil tiap sesi akan berbeda. Ini verifikasi rencana waktu, bukan pengukuran ketikan yang diterima aplikasi tujuan.
+Tes mencakup 3.200 rencana acak dengan typo/koreksi, perlindungan teks awal, batas jumlah dan mode 0, jeda baca 2–5 detik, pause/stop saat koreksi belum selesai, normalisasi, Unicode/emoji, teks 105.000 karakter, batas grapheme, state sesi, penguncian proses, target tetap 15/50/150 WPM, rentang tempo adaptif, metrik sepuluh detik, pengecualian jeda manual, hasil latihan persis, pause/resume, stop/restart, pembatalan, dan akhir sesi setelah pelepasan tombol terakhir. Build universal dan tanda tangan ad hoc diperiksa.
 
-Build universal 1.1 dan tanda tangan ad hoc diperiksa. Aplikasi baru berhasil dibuka di Apple Silicon dan tampilan serta pemulihan teks diperiksa. Pada mesin ini izin Accessibility menjadi tidak aktif setelah pembaruan, sehingga ketikan lintas aplikasi versi 1.1 belum diuji end-to-end. Aktifkan ulang Ketik pada pengaturan Accessibility (matikan lalu nyalakan kembali jika sudah terdaftar), lalu klik **Cek izin**. Jika tetap gagal, hapus entri Ketik dari daftar Accessibility dan tambahkan kembali Ketik.app yang baru diunduh atau dibangun.
+Uji penerima native pada layout ABC: 68 karakter huruf besar/kecil, angka, simbol, Enter, dan Option ©®™ cocok persis dalam UTF-16. Penerima mencatat 68 keyDown, 68 keyUp, 38 kode tombol berbeda, modifier dilepas. Validasi emoji menolak seluruh sesi sebelum ada ketikan. Uji adaptif dan normalisasi menghasilkan 128 karakter yang cocok persis serta 128 pasangan tombol turun/naik. Uji jeda/lanjut tidak kehilangan atau menggandakan karakter; seluruh karakter event cocok, meskipun koreksi otomatis penerima sempat mengubah dua spasi menjadi titik. Dengan auto-titik penerima dimatikan hanya dalam proses uji, hasil teks cocok. Uji Stop berhenti pada 31 karakter dan tidak menghasilkan event lanjutan; semua tombol/modifier sudah dilepas. Pemetaan U.S./Dvorak/German diuji tanpa mengubah layout sistem. Eksekusi pada hardware Intel, seluruh layout, dan kompatibilitas semua aplikasi belum diuji. Tidak ada tes browser/DOM pada jalur native versi ini.
+
+Detail pengujian versi 1.4 ada di [VERIFIKASI.md](VERIFIKASI.md). Rilis melalui tag GitHub menjalankan tes dan build ulang sebelum publikasi.

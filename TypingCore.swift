@@ -1,6 +1,6 @@
 import Foundation
 
-enum TypingPhase: Equatable {
+enum TypingPhase: Equatable, Sendable {
     case idle, countdown, running, paused, finished
 }
 
@@ -16,7 +16,7 @@ enum TypingError: LocalizedError {
     }
 }
 
-struct TypingSession {
+struct TypingSession: Sendable {
     private(set) var phase: TypingPhase = .idle
     private(set) var characters: [Character] = []
     private(set) var boundaries: [TypingBoundary] = []
@@ -73,6 +73,12 @@ struct TypingSession {
         return true
     }
 
+    mutating func beginPractice() {
+        guard phase == .countdown else { return }
+        targetPID = nil
+        phase = .running
+    }
+
     mutating func checkTarget(_ frontmostPID: Int32?) -> Bool {
         guard phase == .running else { return false }
         guard frontmostPID == targetPID else {
@@ -85,7 +91,11 @@ struct TypingSession {
     mutating func didSendCharacter() {
         guard phase == .running, index < characters.count else { return }
         index += 1
-        if index == characters.count { phase = .finished }
+    }
+
+    mutating func finishSending() {
+        guard phase == .running, !characters.isEmpty, index == characters.count else { return }
+        phase = .finished
     }
 
     mutating func pause() {
@@ -98,12 +108,13 @@ struct TypingSession {
     }
 }
 
-enum TypingBoundary { case none, word, clause, sentence, line, paragraph }
+enum TypingBoundary: Sendable { case none, word, clause, sentence, line, paragraph }
 
-struct KeystrokeTiming: Equatable {
+struct KeystrokeTiming: Equatable, Sendable {
     /// Key-down to next key-down; zero for the final character.
     let interval: Double
     let hold: Double
+    let targetWPM: Double
 }
 
 struct TypingRhythm {
@@ -146,6 +157,7 @@ struct TypingRhythm {
     }
 
     static func plan<R: RandomNumberGenerator>(boundaries: [TypingBoundary], wordsPerMinute: Double,
+                                               adaptive: Bool = false,
                                                using random: inout R) -> [KeystrokeTiming] {
         guard !boundaries.isEmpty else { return [] }
         let base = secondsPerCharacter(at: wordsPerMinute)
@@ -155,8 +167,14 @@ struct TypingRhythm {
         var pace = 1.0
         var targetPace = 1.0
         var wordsUntilChange = Int.random(in: 3...8, using: &random)
+        let range = tempoRange(at: wordsPerMinute)
+        var segmentTempo = adaptive ? Double.random(in: range, using: &random) : 60 / (base * 5)
+        var segmentStart = 0
+        var segmentWordsLeft = Int.random(in: 3...8, using: &random)
+        var segments: [(Range<Int>, Double)] = []
 
-        for boundary in boundaries.dropLast() {
+        for (index, boundary) in boundaries.dropLast().enumerated() {
+            if index.isMultiple(of: 1024), Task.isCancelled { return [] }
             // Mild phrase-level drift is a tuning heuristic, not a universal typing law.
             if boundary != .none {
                 wordsUntilChange -= 1
@@ -181,24 +199,47 @@ struct TypingRhythm {
             let pause = Double.random(in: 0..<1, using: &random) < probability
                 ? Double.random(in: pauseRange, using: &random) : 0
             weights.append(base * fluent * pace + pause)
+            if boundary != .none { segmentWordsLeft -= 1 }
+            if adaptive && (segmentWordsLeft <= 0 || index - segmentStart >= 95) {
+                segments.append((segmentStart..<(index + 1), segmentTempo))
+                segmentStart = index + 1
+                segmentWordsLeft = Int.random(in: 3...8, using: &random)
+                segmentTempo = min(range.upperBound, max(range.lowerBound,
+                    segmentTempo * 0.4 + Double.random(in: range, using: &random) * 0.6))
+            }
         }
+
+        if segmentStart < transitionCount { segments.append((segmentStart..<transitionCount, segmentTempo)) }
 
         // Reserve a minimum interval, then distribute the rest of the WPM budget proportionally.
         // This includes all automatic pauses and never introduces catch-up bursts after a pause.
         let minimumInterval = 0.045
-        let available = Double(transitionCount) * (base - minimumInterval)
-        let totalWeight = weights.reduce(0, +)
+        var intervals = Array(repeating: 0.0, count: boundaries.count)
+        var targets = Array(repeating: segmentTempo, count: boundaries.count)
+        for (range, tempo) in segments {
+            let available = Double(range.count) * (secondsPerCharacter(at: tempo) - minimumInterval)
+            let totalWeight = weights[range].reduce(0, +)
+            for index in range {
+                intervals[index] = minimumInterval + available * weights[index] / totalWeight
+                targets[index] = tempo
+            }
+        }
         var result: [KeystrokeTiming] = []
         result.reserveCapacity(boundaries.count)
         for index in boundaries.indices {
-            let interval = index < transitionCount
-                ? minimumInterval + available * weights[index] / totalWeight : 0
+            if index.isMultiple(of: 1024), Task.isCancelled { return [] }
+            let interval = intervals[index]
             let sampledHold = min(0.160, max(0.060, 0.110 * logNormal(sigma: 0.20, using: &random)))
             // Keep a release gap: fast settings shorten holds rather than accumulating held keys.
             let hold = interval > 0 ? min(sampledHold, interval * 0.8) : sampledHold
-            result.append(KeystrokeTiming(interval: interval, hold: hold))
+            result.append(KeystrokeTiming(interval: interval, hold: hold, targetWPM: targets[index]))
         }
         return result
+    }
+
+    static func tempoRange(at speed: Double) -> ClosedRange<Double> {
+        let center = 60 / (secondsPerCharacter(at: speed) * 5)
+        return max(15, center * 0.8)...min(150, center * 1.2)
     }
 
     private static func logNormal<R: RandomNumberGenerator>(sigma: Double, using random: inout R) -> Double {
@@ -206,5 +247,46 @@ struct TypingRhythm {
         let u2 = Double.random(in: 0..<1, using: &random)
         let normal = sqrt(-2 * log(u1)) * cos(2 * Double.pi * u2)
         return exp(sigma * normal)
+    }
+}
+
+/// Uses a monotonic clock supplied by the caller. Manual pauses and countdowns do not count.
+struct TypingMetrics {
+    private var resumedAt: Double?
+    private var accumulated = 0.0
+    private var firstKeyAt: Double?
+    private var transitions: [Double] = []
+    private var head = 0
+    private(set) var sent = 0
+
+    mutating func resume(at now: Double) {
+        if resumedAt == nil { resumedAt = now }
+    }
+
+    func elapsed(at now: Double) -> Double {
+        accumulated + (resumedAt.map { max(0, now - $0) } ?? 0)
+    }
+
+    mutating func pause(at now: Double) {
+        accumulated = elapsed(at: now)
+        resumedAt = nil
+    }
+
+    mutating func record(at now: Double) {
+        let time = elapsed(at: now)
+        sent += 1
+        if firstKeyAt == nil { firstKeyAt = time }
+        else { transitions.append(time) }
+        while head < transitions.count, transitions[head] < time - 10 { head += 1 }
+        if head > 128 { transitions.removeFirst(head); head = 0 }
+    }
+
+    func liveWPM(at now: Double) -> Double? {
+        guard let first = firstKeyAt else { return nil }
+        let time = elapsed(at: now)
+        let duration = min(10, max(0, time - first))
+        guard duration >= 1 else { return nil }
+        let count = transitions[head...].reduce(0) { $0 + ($1 >= time - 10 ? 1 : 0) }
+        return Double(count) * 12 / duration
     }
 }

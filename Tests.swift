@@ -46,6 +46,8 @@ struct CoreTests {
             session.didSendCharacter()
         }
         assert(remainder == "é👨‍👩‍👧‍👦\nB")
+        assert(session.phase == .running, "The last key must be released before finishing")
+        session.finishSending()
         assert(session.phase == .finished && session.index == 5)
         session.stop()
         assert(!session.isActive && session.targetPID == nil)
@@ -64,7 +66,8 @@ struct CoreTests {
             assertionFailure("Oversized grapheme must be rejected without splitting it")
         } catch TypingError.unsupportedCharacter { }
         try testRhythm()
-        print("PASS: normalization, Unicode, long text, target locking, pause/resume, stop/restart, natural rhythm")
+        testMetrics()
+        print("PASS: normalization, Unicode, long text, target locking, pause/resume, stop/restart, natural/adaptive rhythm, live metrics")
     }
 
     static func testRhythm() throws {
@@ -127,7 +130,47 @@ struct CoreTests {
         assert(TypingRhythm.plan(boundaries: [], wordsPerMinute: 50, using: &random).isEmpty)
         let single = TypingRhythm.plan(boundaries: [.none], wordsPerMinute: 50, using: &random)
         assert(single.count == 1 && single[0].interval == 0 && single[0].hold.isFinite)
+        let started = ProcessInfo.processInfo.systemUptime
         let long = TypingRhythm.plan(boundaries: Array(repeating: .none, count: 105000), wordsPerMinute: 150, using: &random)
+        print(String(format: "PERFORMANCE: 105000 timing entries prepared in %.3f s (test build)", ProcessInfo.processInfo.systemUptime - started))
         assert(long.count == 105000 && long.allSatisfy { $0.interval.isFinite && $0.hold.isFinite })
+        for speed in [15.0, 50, 150] {
+            let plan = TypingRhythm.plan(boundaries: kinds, wordsPerMinute: speed, adaptive: true, using: &random)
+            let range = TypingRhythm.tempoRange(at: speed)
+            assert(plan.allSatisfy { range.contains($0.targetWPM) && $0.hold > 0 })
+            assert(Set(plan.map { Int($0.targetWPM * 100) }).count > 5)
+            let total = plan.reduce(0) { $0 + $1.interval }
+            let actual = Double(plan.count - 1) * 12 / total
+            assert(range.contains(actual))
+            if speed == 50 { assert(abs(actual - 50) > 0.001, "Adaptive sessions must not be globally forced back to 50 WPM") }
+        }
+        var preview = TypingSession()
+        try preview.prepare("Latihan", sendReturn: true)
+        preview.beginPractice()
+        assert(preview.phase == .running && preview.targetPID == nil)
+        preview.pause()
+        preview.armResume()
+        preview.beginPractice()
+        assert(preview.phase == .running && preview.index == 0)
+    }
+
+    static func testMetrics() {
+        var metrics = TypingMetrics()
+        assert(metrics.liveWPM(at: 10) == nil)
+        metrics.resume(at: 100)
+        for index in 0..<100 { metrics.record(at: 100 + Double(index) * 0.24) }
+        let last = 100 + 99 * 0.24
+        assert(abs(metrics.liveWPM(at: last)! - 50) < 1.5)
+        metrics.pause(at: last)
+        let frozen = metrics.liveWPM(at: last)
+        assert(metrics.liveWPM(at: 10000) == frozen)
+        assert(abs(metrics.elapsed(at: 10000) - (last - 100)) < 0.0001)
+        metrics.resume(at: 10000)
+        assert(metrics.liveWPM(at: 10011) == 0, "Automatic idle time must lower live WPM")
+        for index in 0..<100000 { metrics.record(at: 10011 + Double(index) * 0.1) }
+        assert(abs(metrics.liveWPM(at: 20010.9)! - 120) < 2)
+        metrics.pause(at: 20011)
+        metrics.resume(at: 30000)
+        assert(metrics.sent == 100100)
     }
 }
